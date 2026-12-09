@@ -543,7 +543,18 @@ export function BookingDetailClient({ booking, tenantName, userEmail, whatsappCo
     router.refresh()
   }
 
+  // "Concluída" é só para estadia que já terminou. Numa reserva futura o site
+  // deixava de tratar as noites como ocupadas e vendia a data de novo.
+  const estadiaFutura = booking.check_out > hojeBR()
+
   const updateStatus = async (newStatus: string) => {
+    if (newStatus === 'completed' && estadiaFutura) {
+      setActionMsg({
+        text: `Só dá para marcar como Concluída depois do check-out (${formatDate(booking.check_out)}). Para uma reserva que ainda vai acontecer, use Confirmada.`,
+        type: 'warn',
+      })
+      return
+    }
     const anterior = status
     setLoading(true)
     setActionMsg(null)
@@ -1295,7 +1306,9 @@ export function BookingDetailClient({ booking, tenantName, userEmail, whatsappCo
               }}
             >
               {BOOKING_STATUS_OPTIONS.map(([valor, rotulo]) => (
-                <option key={valor} value={valor}>{rotulo}</option>
+                <option key={valor} value={valor} disabled={valor === 'completed' && estadiaFutura && status !== 'completed'}>
+                  {valor === 'completed' && estadiaFutura ? `${rotulo} (após o check-out)` : rotulo}
+                </option>
               ))}
             </select>
           </div>
