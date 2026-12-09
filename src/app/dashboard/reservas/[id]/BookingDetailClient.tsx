@@ -317,6 +317,10 @@ export function BookingDetailClient({ booking, tenantName, userEmail, whatsappCo
   const [pgFocused, setPgFocused] = useState(false)
 
   const totalRecebido = payments.reduce((s: number, p: any) => s + Number(p.amount || 0), 0)
+  // Cancelada com o valor pago guardado: a reserva volta a valer quando o
+  // hóspede escolher a nova data ("Remarcar com o crédito").
+  const emCredito = status === 'cancelled' && paymentStatus === 'credit'
+  const valorCredito = totalRecebido > 0 ? totalRecebido : Number(booking.deposit_amount || 0)
   const saldoAberto = Math.max(0, Number(booking.total_amount || 0) - totalRecebido)
 
   const marcarFlag = async (campo: 'is_courtesy' | 'awaiting_settlement', valor: boolean) => {
@@ -444,8 +448,9 @@ export function BookingDetailClient({ booking, tenantName, userEmail, whatsappCo
       if (newCheckIn !== booking.check_in || newCheckOut !== booking.check_out) {
         trechos.push(`datas ${booking.check_in} → ${booking.check_out} passaram para ${newCheckIn} → ${newCheckOut}`)
       }
+      if (emCredito) trechos.push(`remarcada com o crédito de ${formatCurrency(valorCredito)}`)
       const notasAtualizadas = trechos.length > 0
-        ? [notes, `[transferência ${hoje}] ${trechos.join('; ')}.`].filter(Boolean).join('\n')
+        ? [notes, `[${emCredito ? 'remarcação' : 'transferência'} ${hoje}] ${trechos.join('; ')}.`].filter(Boolean).join('\n')
         : notes
 
       const { error } = await supabase
@@ -456,10 +461,14 @@ export function BookingDetailClient({ booking, tenantName, userEmail, whatsappCo
           check_out: newCheckOut,
           total_amount: total,
           notes: notasAtualizadas,
+          // Remarcar com o crédito reativa a reserva já paga (o banco confere
+          // de novo se as datas estão livres e recusa se não estiverem).
+          ...(emCredito ? { status: 'confirmed', payment_status: 'deposit_paid' } : {}),
         })
         .eq('id', booking.id)
 
       if (error) throw error
+      if (emCredito) { setStatus('confirmed'); setPaymentStatus('deposit_paid') }
 
       // Reserva manual grava um bloqueio por noite (booking_id). Se não forem
       // movidos junto, a cabana/datas ANTIGAS ficam presas e as novas livres.
@@ -636,7 +645,7 @@ export function BookingDetailClient({ booking, tenantName, userEmail, whatsappCo
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
             <h1 style={{ color: 'var(--text)', fontSize: '24px', fontWeight: 700, margin: 0 }}>{booking.guest_name}</h1>
             <StatusBadge status={status} />
-            {status !== 'cancelled' && <StatusBadge status={paymentStatus} />}
+            {(status !== 'cancelled' || paymentStatus === 'credit') && <StatusBadge status={paymentStatus} />}
           </div>
           <div className="det-meta">
             <span><CalendarDays size={15} /> {format(parseISO(booking.check_in), "EEE dd/MM", { locale: ptBR })} → {format(parseISO(booking.check_out), "EEE dd/MM/yyyy", { locale: ptBR })} · {nights} {nights === 1 ? 'noite' : 'noites'}</span>
@@ -865,7 +874,7 @@ export function BookingDetailClient({ booking, tenantName, userEmail, whatsappCo
         </div>
 
         {/* Right card - Stay details */}
-        <div style={cardStyle}>
+        <div style={cardStyle} id="det-estadia">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
             <h2 style={{ color: 'var(--text)', fontSize: '16px', fontWeight: 600, margin: 0 }}>
               Estadia
@@ -888,7 +897,7 @@ export function BookingDetailClient({ booking, tenantName, userEmail, whatsappCo
                   padding: 0
                 }}
               >
-                <ArrowLeftRight size={13} /> Transferir
+                <ArrowLeftRight size={13} /> {emCredito ? 'Remarcar' : 'Transferir'}
               </button>
             )}
           </div>
@@ -1000,7 +1009,7 @@ export function BookingDetailClient({ booking, tenantName, userEmail, whatsappCo
                     opacity: loadingDates ? 0.7 : 1,
                   }}
                 >
-                  {loadingDates ? 'Salvando...' : 'Confirmar'}
+                  {loadingDates ? 'Salvando...' : emCredito ? 'Remarcar e confirmar' : 'Confirmar'}
                 </button>
                 <button
                   type="button"
@@ -1330,7 +1339,9 @@ export function BookingDetailClient({ booking, tenantName, userEmail, whatsappCo
               }}
             >
               {PAYMENT_STATUS_OPTIONS.map(([valor, rotulo]) => (
-                <option key={valor} value={valor}>{rotulo}</option>
+                <option key={valor} value={valor} disabled={valor === 'credit' && status !== 'cancelled'}>
+                  {valor === 'credit' && status !== 'cancelled' ? `${rotulo} (só reserva cancelada)` : rotulo}
+                </option>
               ))}
             </select>
           </div>
@@ -1407,6 +1418,33 @@ export function BookingDetailClient({ booking, tenantName, userEmail, whatsappCo
         >
           {loading ? 'Processando...' : 'Cancelar reserva'}
         </button>
+      ) : emCredito ? (
+        <div style={{ ...cardStyle, borderColor: 'rgba(59,130,246,0.45)', backgroundColor: 'rgba(59,130,246,0.07)', marginTop: '12px' }}>
+          <p style={{ color: 'var(--info)', fontSize: '15px', fontWeight: 700, marginBottom: '6px' }}>
+            Crédito de {formatCurrency(valorCredito)} para remarcar
+          </p>
+          <p style={{ color: 'var(--text)', fontSize: '13px', lineHeight: 1.5, marginBottom: '12px' }}>
+            Quando o hóspede escolher a nova data, toque abaixo, escolha as datas e o novo valor total. A reserva volta como Confirmada, com o sinal já pago.
+          </p>
+          <button
+            onClick={() => {
+              setNewCheckIn('')
+              setNewCheckOut('')
+              setNewTotalAmount(booking.total_amount)
+              setErrorMsg('')
+              setIsEditingDates(true)
+              document.getElementById('det-estadia')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }}
+            disabled={loading}
+            style={{
+              width: '100%', padding: '12px', backgroundColor: 'var(--purple)', border: 'none',
+              borderRadius: '10px', color: 'white', fontWeight: 600, fontSize: '14px',
+              cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1,
+            }}
+          >
+            Remarcar com o crédito
+          </button>
+        </div>
       ) : (
         <button
           onClick={handleRestore}

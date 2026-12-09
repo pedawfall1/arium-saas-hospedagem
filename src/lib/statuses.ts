@@ -7,7 +7,7 @@
  * lista de opções deve sair daqui.
  *
  *   bookings_status_check         → pending, confirmed, checked_in, completed, cancelled
- *   bookings_payment_status_check → awaiting_deposit, deposit_paid, fully_paid, refunded
+ *   bookings_payment_status_check → awaiting_deposit, deposit_paid, fully_paid, refunded, credit
  */
 
 export const BOOKING_STATUS = {
@@ -23,6 +23,7 @@ export const PAYMENT_STATUS = {
   deposit_paid: 'Sinal pago',
   fully_paid: 'Pago integralmente',
   refunded: 'Reembolsado',
+  credit: 'Crédito para remarcar',
 } as const
 
 export type BookingStatus = keyof typeof BOOKING_STATUS

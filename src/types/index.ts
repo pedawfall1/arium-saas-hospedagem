@@ -54,7 +54,7 @@ export type Booking = {
   total_amount: number
   deposit_amount: number
   status: 'pending' | 'confirmed' | 'checked_in' | 'completed' | 'cancelled'
-  payment_status: 'awaiting_deposit' | 'deposit_paid' | 'fully_paid' | 'refunded'
+  payment_status: 'awaiting_deposit' | 'deposit_paid' | 'fully_paid' | 'refunded' | 'credit'
   mp_preference_id: string | null
   mp_payment_id: string | null
   notes: string | null

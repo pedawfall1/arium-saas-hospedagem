@@ -13,6 +13,7 @@ export function StatusBadge({ status }: { status: string }) {
     deposit_paid:     { bg: 'rgba(234,179,8,0.12)',  color: 'var(--warning)', border: 'rgba(234,179,8,0.25)',  label: 'Sinal pago' },
     fully_paid:       { bg: 'rgba(34,197,94,0.12)',  color: 'var(--success)', border: 'rgba(34,197,94,0.25)',  label: 'Pago' },
     refunded:         { bg: 'rgba(148,163,184,0.1)', color: 'var(--neutral-soft)', border: 'rgba(148,163,184,0.2)', label: 'Reembolsado' },
+    credit:           { bg: 'rgba(59,130,246,0.12)', color: 'var(--info)', border: 'rgba(59,130,246,0.25)', label: 'Crédito p/ remarcar' },
   }
 
   const s = styles[status] ?? styles.pending

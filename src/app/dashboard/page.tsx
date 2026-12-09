@@ -91,12 +91,31 @@ export default async function TenantDashboardPage() {
     bloqueiosMes = blocks || []
   }
 
+  // Canceladas com o valor pago guardado para o hóspede remarcar. Podem ser de
+  // qualquer data (a original já pode ter passado), por isso a consulta à parte.
+  let creditos: any[] = []
+  if (propertyIds.length > 0) {
+    const { data } = await supabase
+      .from('bookings')
+      .select('id, guest_name, property_id, check_in, deposit_amount')
+      .in('property_id', propertyIds)
+      .eq('status', 'cancelled')
+      .eq('payment_status', 'credit')
+      .order('check_in', { ascending: true })
+    creditos = data || []
+  }
+
   const { data: payments } = await supabase
     .from('booking_payments')
     .select('id, booking_id, amount, date')
     .eq('tenant_id', tenant.id)
 
   const pagamentosDa = (id: string) => (payments || []).filter(p => p.booking_id === id)
+  // Valor do crédito: o que foi lançado como recebido; sem lançamento, o sinal.
+  const valorCredito = (b: any) => {
+    const pagos = pagamentosDa(b.id)
+    return pagos.length > 0 ? pagos.reduce((s, p) => s + Number(p.amount || 0), 0) : Number(b.deposit_amount || 0)
+  }
 
   // Só conta a pendente que AINDA segura as datas (trava de 24h). Uma pendente
   // vencida já foi liberada pelo site e não precisa mais de ação.
@@ -221,6 +240,24 @@ export default async function TenantDashboardPage() {
             {pagamentosSemReserva.map(b => (
               <Link key={b.id} href={`/dashboard/reservas/${b.id}`} className="ini-link" style={{ padding: '6px 12px', borderRadius: '999px', border: '1px solid rgba(239,68,68,0.4)', color: 'var(--danger)' }}>
                 {String(b.guest_name || '').trim()} · {cabana(b.property_id).nome} · {ddmm(b.check_in)} <ChevronRight size={14} />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {creditos.length > 0 && (
+        <div style={{ ...card, borderColor: 'rgba(59,130,246,0.45)', backgroundColor: 'rgba(59,130,246,0.07)', padding: '16px 20px', marginBottom: '20px' }}>
+          <p style={{ color: 'var(--info)', fontSize: '15px', fontWeight: 700, marginBottom: '6px' }}>
+            {creditos.length === 1 ? '1 hóspede com crédito para remarcar' : `${creditos.length} hóspedes com crédito para remarcar`}
+          </p>
+          <p style={{ color: 'var(--text)', fontSize: '13px', lineHeight: 1.5, marginBottom: '10px' }}>
+            Reservas canceladas em que o valor pago ficou guardado. Abra a reserva e use &quot;Remarcar com o crédito&quot; quando o hóspede escolher a nova data.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            {creditos.map(b => (
+              <Link key={b.id} href={`/dashboard/reservas/${b.id}`} className="ini-link" style={{ padding: '6px 12px', borderRadius: '999px', border: '1px solid rgba(59,130,246,0.4)', color: 'var(--info)' }}>
+                {String(b.guest_name || '').trim()} · {cabana(b.property_id).nome} · {reais(valorCredito(b))} <ChevronRight size={14} />
               </Link>
             ))}
           </div>

@@ -250,7 +250,7 @@ export function ReservasClient({ bookings, properties, payments = [], statusInic
                   <span className="res-situacao">
                     <span style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                       <StatusBadge status={b.status} />
-                      {b.status !== 'cancelled' && <StatusBadge status={b.payment_status} />}
+                      {(b.status !== 'cancelled' || b.payment_status === 'credit') && <StatusBadge status={b.payment_status} />}
                     </span>
                     <HoldCountdown booking={b} />
                     <BookingFlags booking={b} />
