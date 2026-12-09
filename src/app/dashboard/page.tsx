@@ -152,10 +152,13 @@ export default async function TenantDashboardPage() {
   const recentes = bookings.slice(0, 6)
 
   // Pagamento do Mercado Pago que entrou mas não virou reserva: as datas já
-  // estavam ocupadas quando ele chegou (o banco recusa dupla reserva). Precisa
-  // de ação da dona: devolver ou remarcar.
+  // estavam ocupadas quando ele chegou (o banco recusa dupla reserva) e o
+  // webhook gravou a marca abaixo nas notas. Só essa marca conta: reserva paga
+  // e cancelada depois pela dona (desistência) não é esse caso.
   const pagamentosSemReserva = bookings.filter(b =>
-    b.mp_payment_id && (b.status === 'pending' || b.status === 'cancelled') && b.payment_status !== 'refunded'
+    String(b.notes || '').includes('PAGAMENTO RECEBIDO SEM RESERVA') &&
+    b.status !== 'confirmed' && b.status !== 'checked_in' && b.status !== 'completed' &&
+    b.payment_status !== 'refunded'
   )
 
   const [ano, mes, dia] = hoje.split('-').map(Number)
