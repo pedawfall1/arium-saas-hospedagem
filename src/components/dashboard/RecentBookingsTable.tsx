@@ -25,6 +25,8 @@ export function RecentBookingsTable({ bookings }: { bookings: any[] }) {
     const { error } = await supabase.from('bookings').update({ status: newStatus }).eq('id', id)
     if (error) {
       console.error('Error updating booking status:', error)
+      // Ex.: a trava do banco recusa aprovar se as datas já foram ocupadas.
+      alert(error.message || 'Não foi possível alterar a reserva.')
       setStatusLocal(prev => { const p = { ...prev }; delete p[id]; return p })
     } else {
       router.refresh()

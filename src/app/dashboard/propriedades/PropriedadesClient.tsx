@@ -387,7 +387,9 @@ export function PropriedadesClient({ initialProperties, tenantName, initialRules
       await supabase.from('blocked_dates').delete().eq('id', existingBlock.id)
       setBlocks(blocks.filter((b: any) => b.id !== existingBlock.id))
     } else {
-      const { data } = await supabase.from('blocked_dates').insert([{ property_id: propertyId, date }]).select()
+      const { data, error } = await supabase.from('blocked_dates').insert([{ property_id: propertyId, date }]).select()
+      // Ex.: o banco recusa bloquear um dia que já tem reserva.
+      if (error) alert(error.message)
       if (data && data.length > 0) {
         setBlocks([...blocks, data[0]])
       }

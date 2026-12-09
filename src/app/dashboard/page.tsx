@@ -151,6 +151,13 @@ export default async function TenantDashboardPage() {
 
   const recentes = bookings.slice(0, 6)
 
+  // Pagamento do Mercado Pago que entrou mas não virou reserva: as datas já
+  // estavam ocupadas quando ele chegou (o banco recusa dupla reserva). Precisa
+  // de ação da dona: devolver ou remarcar.
+  const pagamentosSemReserva = bookings.filter(b =>
+    b.mp_payment_id && (b.status === 'pending' || b.status === 'cancelled') && b.payment_status !== 'refunded'
+  )
+
   const [ano, mes, dia] = hoje.split('-').map(Number)
   const dataExtenso = `${DIAS_EXTENSO[diaSemana(hoje)]}, ${dia} de ${MESES[mes - 1]} de ${ano}`
 
@@ -198,6 +205,24 @@ export default async function TenantDashboardPage() {
           <Plus size={16} /> Nova reserva
         </Link>
       </div>
+
+      {pagamentosSemReserva.length > 0 && (
+        <div style={{ ...card, borderColor: 'rgba(239,68,68,0.5)', backgroundColor: 'rgba(239,68,68,0.08)', padding: '16px 20px', marginBottom: '20px' }}>
+          <p style={{ color: 'var(--danger)', fontSize: '15px', fontWeight: 700, marginBottom: '6px' }}>
+            {pagamentosSemReserva.length === 1 ? 'Um pagamento entrou' : `${pagamentosSemReserva.length} pagamentos entraram`} sem reserva confirmada
+          </p>
+          <p style={{ color: 'var(--text)', fontSize: '13px', lineHeight: 1.5, marginBottom: '10px' }}>
+            O hóspede pagou depois do prazo e as datas já estavam ocupadas, então o sistema não confirmou para não dar dupla reserva. Fale com o hóspede para remarcar ou devolver o valor.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            {pagamentosSemReserva.map(b => (
+              <Link key={b.id} href={`/dashboard/reservas/${b.id}`} className="ini-link" style={{ padding: '6px 12px', borderRadius: '999px', border: '1px solid rgba(239,68,68,0.4)', color: 'var(--danger)' }}>
+                {String(b.guest_name || '').trim()} · {cabana(b.property_id).nome} · {ddmm(b.check_in)} <ChevronRight size={14} />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       <PrimeirosPassos
         temCabana={cabanas.length > 0}

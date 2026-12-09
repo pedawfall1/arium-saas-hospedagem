@@ -15,6 +15,9 @@ function traduzir(error: any): string {
   const msg: string = error?.message ?? 'Erro desconhecido'
   const code: string = error?.code ?? ''
 
+  // Trava contra dupla reserva (constraint bookings_sem_sobreposicao). A trava
+  // do trigger já chega com a mensagem pronta ("Datas ocupadas: ...").
+  if (code === '23P01') return 'Datas ocupadas: já existe outra reserva nesse período nesta cabana. Nada foi alterado.'
   // Violação de CHECK — valor fora da lista aceita
   if (code === '23514') return 'Esse valor não é aceito neste campo. Recarregue a página e tente de novo.'
   // Violação de NOT NULL
